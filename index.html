@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Переговорные Chibbis | Облачная синхронизация</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        }
+        body {
+            background: #f1f5f9;
+            margin: 0;
+            padding: 20px;
+            color: #0f172a;
+        }
+        .app {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+            background: white;
+            padding: 12px 24px;
+            border-radius: 32px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .logo img {
+            height: 45px;
+            width: auto;
+        }
+        h1 {
+            font-size: 1.7rem;
+            margin: 0;
+            background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+        .sync-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.8rem;
+            padding: 6px 12px;
+            border-radius: 40px;
+        }
+        .sync-status.online {
+            background: #dcfce7;
+            color: #166534;
+        }
+        .sync-status.offline {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        .sync-status.syncing {
+            background: #fef9c3;
+            color: #854d0e;
+        }
+        .mode-switch {
+            display: flex;
+            gap: 12px;
+            background: #e2e8f0;
+            padding: 5px;
+            border-radius: 40px;
+        }
+        .mode-btn {
+            border: none;
+            padding: 8px 24px;
+            border-radius: 32px;
+            font-weight: 600;
+            cursor: pointer;
+            background: transparent;
+            transition: 0.2s;
+            font-size: 0.9rem;
+        }
+        .mode-btn.active {
+            background: white;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            color: #2563eb;
+        }
+        .admin-panel {
+            background: white;
+            border-radius: 24px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            display: none;
+        }
+        .room-form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: flex-end;
+        }
+        .form-group {
+            flex: 1;
+            min-width: 160px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+        input, button {
+            padding: 10px 12px;
+            border-radius: 16px;
+            border: 1px solid #cbd5e1;
+            font-size: 0.9rem;
+        }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover {
+            background: #2563eb;
+        }
+        .danger-btn {
+            background: #ef4444;
+        }
+        .danger-btn:hover {
+            background: #dc2626;
+        }
+        .room-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px;
+            margin-top: 20px;
+        }
+        .room-card {
+            background: white;
+            border-radius: 28px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+            overflow: hidden;
+            width: 100%;
+            transition: 0.2s;
+        }
+        .room-header {
+            background: #f8fafc;
+            padding: 16px 20px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+        }
+        .room-name {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+        .room-capacity {
+            background: #e2e8f0;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-size: 0.8rem;
+        }
+        .bookings {
+            padding: 16px 20px;
+            max-height: 320px;
+            overflow-y: auto;
+        }
+        .booking-item {
+            background: #f1f5f9;
+            margin-bottom: 10px;
+            padding: 12px;
+            border-radius: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .booking-info {
+            font-size: 0.85rem;
+            flex: 1;
+        }
+        .booking-time {
+            font-weight: 600;
+            color: #1e40af;
+        }
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 0.75rem;
+            border-radius: 40px;
+        }
+        .empty-msg {
+            color: #64748b;
+            font-style: italic;
+            font-size: 0.85rem;
+            text-align: center;
+            padding: 20px;
+        }
+        .booking-form {
+            margin-top: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: #f8fafc;
+            padding: 12px;
+            border-radius: 20px;
+        }
+        .booking-form input, .booking-form button {
+            flex: 1;
+            min-width: 100px;
+        }
+        h3 {
+            margin: 0 0 12px 0;
+            font-size: 1.1rem;
+        }
+        hr {
+            margin: 16px 0;
+        }
+        .admin-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+            padding: 0 20px 20px 20px;
+        }
+        .footer-note {
+            text-align: center;
+            font-size: 0.75rem;
+            margin-top: 30px;
+            color: #475569;
+        }
+        .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #e2e8f0;
+            border-top-color: #3b82f6;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            display: inline-block;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .config-panel {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 16px;
+            display: none;
+        }
+        .config-panel.show {
+            display: block;
+        }
+        .config-panel textarea {
+            width: 100%;
+            font-family: monospace;
+            font-size: 0.8rem;
+            margin-top: 8px;
+            background: #1e1e2e;
+            color: #e2e8f0;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 12px;
+        }
+        .config-example {
+            background: #1e1e2e;
+            color: #a5d6ff;
+            padding: 12px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.75rem;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+        .help-text {
+            font-size: 0.8rem;
+            color: #475569;
+            margin-top: 8px;
+        }
+        .demo-mode-btn {
+            background: #64748b;
+            margin-top: 8px;
+        }
+        .reset-btn {
+            background: #ef4444;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="header">
+        <div class="logo">
+            <h1>📅 Переговорные Chibbis <span style="font-size:0.8rem;">☁️ Облачная синхронизация</span></h1>
+        </div>
+        <div style="display: flex; gap: 12px; align-items: center;">
+            <div id="syncStatus" class="sync-status offline">
+                🔴 Оффлайн
+            </div>
+            <div class="mode-switch">
+                <button class="mode-btn" data-mode="user">👤 Режим пользователя</button>
+                <button class="mode-btn" data-mode="admin">🛠️ Режим администратора</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="configPanel" class="config-panel">
+        <strong>⚙️ Настройка Firebase подключения</strong>
+        <p style="margin: 5px 0 0 0; font-size:0.85rem;">Чтобы включить синхронизацию между устройствами:</p>
+        
+        <div class="help-text">
+            1. Перейдите в <a href="https://console.firebase.google.com" target="_blank">Firebase Console</a><br>
+            2. Создайте проект → Realtime Database → тестовый режим<br>
+            3. Настройки проекта → Добавить веб-приложение → скопируйте конфиг<br>
+            4. Вставьте конфиг в поле ниже
+        </div>
+        
+        <div class="config-example">
+            Скопируйте ЭТОТ пример и замените на свои данные:<br><br>
+            {<br>
+            &nbsp;&nbsp;"apiKey": "AIzaSyAg-cxItir9j5pdwTyiEPb06EUYOrhqwjw",<br>
+            &nbsp;&nbsp;"authDomain": "meeting-rooms-dd34d.firebaseapp.com",<br>
+            &nbsp;&nbsp;"databaseURL": "https://meeting-rooms-dd34d-default-rtdb.europe-west1.firebasedatabase.app",<br>
+            &nbsp;&nbsp;"projectId": "meeting-rooms-dd34d",<br>
+            &nbsp;&nbsp;"storageBucket": "meeting-rooms-dd34d.firebasestorage.app"<br>
+            }
+        </div>
+        
+        <textarea id="firebaseConfig" rows="6" placeholder='{"apiKey":"AIzaSy...","databaseURL":"https://...","projectId":"..."}'></textarea>
+        
+        <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <button id="saveConfigBtn">💾 Подключиться к Firebase</button>
+            <button id="demoModeBtn" class="demo-mode-btn">📱 Демо-режим (локальное хранилище)</button>
+            <button id="resetDbBtn" class="reset-btn">🔄 Сбросить БД</button>
+        </div>
+    </div>
+
+    <div id="adminPanel" class="admin-panel">
+        <h3>➕ Создать новую переговорную</h3>
+        <div class="room-form">
+            <div class="form-group">
+                <label>Название комнаты</label>
+                <input type="text" id="roomName" placeholder="Напр. 'Атриум'" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label>Вместимость (чел)</label>
+                <input type="number" id="roomCapacity" placeholder="10" value="6">
+            </div>
+            <button id="createRoomBtn">Создать комнату</button>
+        </div>
+        <hr>
+        <p style="margin: 0; font-size:0.8rem;">⚡ Администратор может удалить любую комнату и бронь</p>
+    </div>
+
+    <div id="roomsContainer" class="room-list">
+        <div class="empty-msg">⏳ Загрузка...</div>
+    </div>
+    <div class="footer-note">
+        🗓️ События совместимы с Яндекс.Календарём → кнопка .ICS для импорта.<br>
+        ☁️ Синхронизация через Firebase: изменения видны на всех устройствах в реальном времени!
+    </div>
+</div>
+
+<script>
+    const YOUR_FIREBASE_CONFIG = {
+        apiKey: "AIzaSyAg-cxItir9j5pdwTyiEPb06EUYOrhqwjw",
+        authDomain: "meeting-rooms-dd34d.firebaseapp.com",
+        databaseURL: "https://meeting-rooms-dd34d-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "meeting-rooms-dd34d",
+        storageBucket: "meeting-rooms-dd34d.firebasestorage.app"
+    };
+    
+    let rooms = [];
+    let currentMode = "user";
+    let firebaseInitialized = false;
+    let database = null;
+    let syncStatus = "offline";
+    let isDemoMode = false;
+    let isLoading = true;
+
+    const syncStatusDiv = document.getElementById("syncStatus");
+    const configPanel = document.getElementById("configPanel");
+    const firebaseConfigTextarea = document.getElementById("firebaseConfig");
+    const saveConfigBtn = document.getElementById("saveConfigBtn");
+    const demoModeBtn = document.getElementById("demoModeBtn");
+    const resetDbBtn = document.getElementById("resetDbBtn");
+    const roomsContainer = document.getElementById("roomsContainer");
+    const adminPanelDiv = document.getElementById("adminPanel");
+
+    function updateSyncStatusUI() {
+        if (isDemoMode) {
+            syncStatusDiv.innerHTML = "💾 Демо-режим (локально)";
+            syncStatusDiv.className = "sync-status offline";
+            return;
+        }
+        if (!firebaseInitialized) {
+            syncStatusDiv.innerHTML = "⚠️ Firebase не настроен";
+            syncStatusDiv.className = "sync-status offline";
+            return;
+        }
+        if (syncStatus === "online") {
+            syncStatusDiv.innerHTML = "🟢 Онлайн • синхронизация";
+            syncStatusDiv.className = "sync-status online";
+        } else if (syncStatus === "syncing") {
+            syncStatusDiv.innerHTML = "🟡 Синхронизация... <span class='spinner'></span>";
+            syncStatusDiv.className = "sync-status syncing";
+        } else {
+            syncStatusDiv.innerHTML = "🔴 Оффлайн • локальные данные";
+            syncStatusDiv.className = "sync-status offline";
+        }
+    }
+
+    function generateId(prefix = "") {
+        return prefix + Date.now() + "-" + Math.random().toString(36).substr(2, 8);
+    }
+
+    function timeToMinutes(timeStr) {
+        const [hours, minutes] = timeStr.split(":").map(Number);
+        return hours * 60 + minutes;
+    }
+
+    function isOverlap(existingBookings, newStart, newEnd, excludeBookingId = null) {
+        if (!existingBookings || !Array.isArray(existingBookings)) return false;
+        const newStartMin = timeToMinutes(newStart);
+        const newEndMin = timeToMinutes(newEnd);
+        for (let b of existingBookings) {
+            if (excludeBookingId === b.id) continue;
+            const startMin = timeToMinutes(b.startTime);
+            const endMin = timeToMinutes(b.endTime);
+            if ((newStartMin < endMin && newEndMin > startMin)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function escapeHtml(str) {
+        if (!str) return "";
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    function generateICS(room, booking) {
+        const startDateTime = `${booking.date.replace(/-/g, '')}T${booking.startTime.replace(':', '')}00`;
+        const endDateTime = `${booking.date.replace(/-/g, '')}T${booking.endTime.replace(':', '')}00`;
+        const uid = `${booking.id}@meetingrooms.app`;
+        const summary = `[${room.name}] ${booking.title}`;
+        const description = `Переговорная: ${room.name}\nУчастник: ${booking.attendee || 'не указан'}`;
+        const now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        
+        return `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Meeting Rooms//RU
+BEGIN:VEVENT
+UID:${uid}
+DTSTAMP:${now}
+DTSTART:${startDateTime}
+DTEND:${endDateTime}
+SUMMARY:${summary}
+DESCRIPTION:${description}
+LOCATION:${room.name}
+END:VEVENT
+END:VCALENDAR`;
+    }
+
+    function downloadICS(room, booking) {
+        const icsContent = generateICS(room, booking);
+        const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.href = url;
+        link.download = `meeting_${room.name}_${booking.date}_${booking.startTime}.ics`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
+
+    function saveToLocalStorage() {
+        localStorage.setItem("meetingRooms_demo", JSON.stringify(rooms));
+    }
+
+    function loadFromLocalStorage() {
+        const data = localStorage.getItem("meetingRooms_demo");
+        if (data) {
+            rooms = JSON.parse(data);
+        } else {
+            rooms = getDefaultRooms();
+            saveToLocalStorage();
+        }
+        isLoading = false;
+        render();
+    }
+
+    function getDefaultRooms() {
+        const today = new Date().toISOString().slice(0,10);
+        return [
+            {
+                id: "room1",
+                name: "Зал «Яндекс»",
+                capacity: 12,
+                bookings: [
+                    {
+                        id: "b1",
+                        title: "Ежедневный стендап",
+                        date: today,
+                        startTime: "10:00",
+                        endTime: "11:00",
+                        attendee: "team@example.com"
+                    }
+                ]
+            },
+            {
+                id: "room2",
+                name: "Комната 404",
+                capacity: 6,
+                bookings: []
+            }
+        ];
+    }
+
+    function enableDemoMode() {
+        isDemoMode = true;
+        firebaseInitialized = false;
+        database = null;
+        isLoading = true;
+        configPanel.classList.remove('show');
+        loadFromLocalStorage();
+        updateSyncStatusUI();
+    }
+
+    function saveToFirebase() {
+        if (!firebaseInitialized || !database || isDemoMode) return;
+        syncStatus = "syncing";
+        updateSyncStatusUI();
+        
+        database.ref('rooms').set(rooms)
+            .then(() => {
+                syncStatus = "online";
+                updateSyncStatusUI();
+            })
+            .catch((error) => {
+                console.error("Ошибка сохранения:", error);
+                syncStatus = "offline";
+                updateSyncStatusUI();
+            });
+    }
+
+    function resetDatabase() {
+        if (confirm("⚠️ ВНИМАНИЕ! Это удалит все комнаты и бронирования и создаст стандартные. Продолжить?")) {
+            rooms = getDefaultRooms();
+            if (firebaseInitialized && database && !isDemoMode) {
+                database.ref('rooms').set(rooms).then(() => {
+                    alert("✅ База данных сброшена!");
+                });
+            } else {
+                saveToLocalStorage();
+                alert("✅ Демо-данные сброшены!");
+            }
+            render();
+        }
+    }
+
+    function initFirebaseListener(config) {
+        try {
+            if (!config.apiKey || !config.databaseURL) {
+                throw new Error("Отсутствуют обязательные поля");
+            }
+            
+            if (firebase.apps.length) {
+                firebase.apps[0].delete();
+            }
+            
+            firebase.initializeApp(config);
+            database = firebase.database();
+            firebaseInitialized = true;
+            isDemoMode = false;
+            isLoading = true;
+            render();
+            
+            syncStatus = "syncing";
+            updateSyncStatusUI();
+            
+            const roomsRef = database.ref('rooms');
+            roomsRef.on('value', (snapshot) => {
+                const data = snapshot.val();
+                console.log("Данные из Firebase:", data);
+                
+                if (data && Array.isArray(data)) {
+                    rooms = data;
+                } else if (data && typeof data === 'object') {
+                    rooms = Object.values(data);
+                } else if (data) {
+                    rooms = [data];
+                } else {
+                    rooms = getDefaultRooms();
+                    saveToFirebase();
+                }
+                
+                rooms.forEach(room => {
+                    if (!Array.isArray(room.bookings)) {
+                        room.bookings = [];
+                    }
+                });
+                
+                isLoading = false;
+                syncStatus = "online";
+                updateSyncStatusUI();
+                render();
+            }, (error) => {
+                console.error("Ошибка:", error);
+                syncStatus = "offline";
+                updateSyncStatusUI();
+                firebaseInitialized = false;
+                isLoading = false;
+                render();
+            });
+            
+            localStorage.setItem('firebaseConfig', JSON.stringify(config));
+            localStorage.removeItem('meetingRooms_demo');
+            configPanel.classList.remove('show');
+            
+        } catch (error) {
+            console.error("Ошибка:", error);
+            alert("Ошибка: " + error.message);
+            firebaseInitialized = false;
+            syncStatus = "offline";
+            updateSyncStatusUI();
+            isLoading = false;
+            render();
+        }
+    }
+
+    function addBooking(roomId, bookingData) {
+        const room = rooms.find(r => r.id === roomId);
+        if (!room) return { success: false, error: "Комната не найдена" };
+        
+        const { title, date, startTime, endTime, attendee } = bookingData;
+        if (!title || !date || !startTime || !endTime) {
+            return { success: false, error: "Заполните все поля" };
+        }
+        if (timeToMinutes(startTime) >= timeToMinutes(endTime)) {
+            return { success: false, error: "Время начала должно быть раньше окончания" };
+        }
+        
+        const bookingsList = Array.isArray(room.bookings) ? room.bookings : [];
+        if (isOverlap(bookingsList, startTime, endTime)) {
+            return { success: false, error: "Время пересекается с существующей бронью" };
+        }
+        
+        const newBooking = {
+            id: generateId("book_"),
+            title: title.trim(),
+            date: date,
+            startTime: startTime,
+            endTime: endTime,
+            attendee: (attendee && attendee.trim()) || "не указан"
+        };
+        
+        if (!Array.isArray(room.bookings)) {
+            room.bookings = [];
+        }
+        room.bookings.push(newBooking);
+        
+        if (!isDemoMode && firebaseInitialized) {
+            saveToFirebase();
+        } else {
+            saveToLocalStorage();
+        }
+        
+        render();
+        
+        return { success: true, booking: newBooking };
+    }
+
+    function deleteBooking(roomId, bookingId) {
+        const room = rooms.find(r => r.id === roomId);
+        if (room) {
+            room.bookings = room.bookings.filter(b => b.id !== bookingId);
+            if (!isDemoMode && firebaseInitialized) {
+                saveToFirebase();
+            } else {
+                saveToLocalStorage();
+            }
+            render();
+        }
+    }
+
+    function createRoom(name, capacity) {
+        if (!name.trim()) return false;
+        
+        const newRoom = {
+            id: generateId("room_"),
+            name: name.trim(),
+            capacity: Number(capacity) || 4,
+            bookings: []
+        };
+        rooms.push(newRoom);
+        
+        if (!isDemoMode && firebaseInitialized) {
+            saveToFirebase();
+        } else {
+            saveToLocalStorage();
+        }
+        
+        
+        render();
+        
+        return true;
+    }
+
+    function deleteRoom(roomId) {
+        rooms = rooms.filter(r => r.id !== roomId);
+        if (!isDemoMode && firebaseInitialized) {
+            saveToFirebase();
+        } else {
+            saveToLocalStorage();
+        }
+        render();
+    }
+
+    function render() {
+        adminPanelDiv.style.display = currentMode === "admin" ? "block" : "none";
+        
+        if (isLoading) {
+            roomsContainer.innerHTML = '<div class="empty-msg">⏳ Загрузка данных...</div>';
+            return;
+        }
+        
+        if (!rooms || rooms.length === 0) {
+            roomsContainer.innerHTML = `<div class="empty-msg">
+                📭 Нет переговорных комнат<br>
+                ${currentMode === "admin" ? '👉 Создайте первую комнату в панели администратора' : '👈 Обратитесь к администратору'}
+            </div>`;
+            return;
+        }
+        
+        roomsContainer.innerHTML = "";
+        
+        rooms.forEach(room => {
+            const bookingsList = Array.isArray(room.bookings) ? room.bookings : [];
+            const sortedBookings = [...bookingsList].sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                return a.startTime.localeCompare(b.startTime);
+            });
+            
+            let bookingsHtml = `<div class="bookings"><h3>📆 Бронирования</h3>`;
+            if (sortedBookings.length === 0) {
+                bookingsHtml += `<div class="empty-msg">Нет бронирований</div>`;
+            } else {
+                sortedBookings.forEach(booking => {
+                    bookingsHtml += `
+                        <div class="booking-item">
+                            <div class="booking-info">
+                                <strong>${escapeHtml(booking.title)}</strong><br>
+                                <span class="booking-time">📅 ${booking.date}  ${booking.startTime} → ${booking.endTime}</span><br>
+                                👤 ${escapeHtml(booking.attendee)}
+                            </div>
+                            <div style="display:flex; gap:6px;">
+                                <button class="btn-small" onclick='window.downloadICSCallback(${JSON.stringify(room).replace(/'/g, "&#39;")}, ${JSON.stringify(booking).replace(/'/g, "&#39;")})' style="background:#eef2ff;">📎 .ICS</button>
+                                ${currentMode === "admin" ? `<button class="btn-small danger-btn" onclick='window.deleteBookingCallback("${room.id}", "${booking.id}")'>✖️ Удалить</button>` : ""}
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            bookingsHtml += `</div>`;
+            
+            let bookingFormHtml = "";
+            if (currentMode === "user") {
+                const today = new Date().toISOString().slice(0,10);
+                bookingFormHtml = `
+                    <div class="booking-form">
+                        <input type="text" id="title_${room.id}" placeholder="Тема встречи" style="flex:2">
+                        <input type="date" id="date_${room.id}" value="${today}">
+                        <input type="time" id="start_${room.id}" value="10:00">
+                        <input type="time" id="end_${room.id}" value="11:00">
+                        <input type="email" id="attendee_${room.id}" placeholder="Email участника">
+                        <button onclick='window.addBookingCallback("${room.id}")'>➕ Забронировать</button>
+                    </div>
+                `;
+            }
+            
+            let adminRoomActions = "";
+            if (currentMode === "admin") {
+                adminRoomActions = `<div class="admin-actions"><button class="btn-small danger-btn" onclick='window.deleteRoomCallback("${room.id}")'>🗑️ Удалить комнату</button></div>`;
+            }
+            
+            roomsContainer.innerHTML += `
+                <div class="room-card">
+                    <div class="room-header">
+                        <div>
+                            <span class="room-name">🏢 ${escapeHtml(room.name)}</span>
+                        </div>
+                        <div class="room-capacity">👥 до ${room.capacity} чел.</div>
+                    </div>
+                    ${bookingsHtml}
+                    ${bookingFormHtml}
+                    ${adminRoomActions}
+                </div>
+            `;
+        });
+    }
+
+    window.addBookingCallback = function(roomId) {
+        const title = document.getElementById(`title_${roomId}`).value;
+        const date = document.getElementById(`date_${roomId}`).value;
+        const start = document.getElementById(`start_${roomId}`).value;
+        const end = document.getElementById(`end_${roomId}`).value;
+        const attendee = document.getElementById(`attendee_${roomId}`).value;
+        
+        const result = addBooking(roomId, { title, date, startTime: start, endTime: end, attendee });
+        
+        if (result.success) {
+            alert(`✅ Бронь "${result.booking.title}" создана!`);
+            document.getElementById(`title_${roomId}`).value = "";
+            document.getElementById(`attendee_${roomId}`).value = "";
+        } else {
+            alert(`❌ Ошибка: ${result.error}`);
+        }
+    };
+    
+    window.deleteBookingCallback = deleteBooking;
+    window.deleteRoomCallback = deleteRoom;
+    window.downloadICSCallback = downloadICS;
+
+    function init() {
+        const modeBtns = document.querySelectorAll('.mode-btn');
+        modeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentMode = btn.getAttribute('data-mode');
+                modeBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                render();
+            });
+        });
+        document.querySelector('.mode-btn[data-mode="user"]').classList.add('active');
+        
+        const createBtn = document.getElementById("createRoomBtn");
+        createBtn.addEventListener("click", () => {
+            const nameInput = document.getElementById("roomName");
+            const capInput = document.getElementById("roomCapacity");
+            if (createRoom(nameInput.value, capInput.value)) {
+                nameInput.value = "";
+            } else {
+                alert("Введите название комнаты");
+            }
+        });
+        
+        saveConfigBtn.addEventListener("click", () => {
+            const configText = firebaseConfigTextarea.value.trim();
+            if (!configText) {
+                alert("Введите конфигурацию Firebase");
+                return;
+            }
+            
+            try {
+                let config = JSON.parse(configText);
+                initFirebaseListener(config);
+            } catch(e) {
+                alert("❌ Ошибка: неверный JSON.\n\n" + e.message);
+            }
+        });
+        
+        demoModeBtn.addEventListener("click", () => {
+            enableDemoMode();
+        });
+        
+        resetDbBtn.addEventListener("click", () => {
+            resetDatabase();
+        });
+        
+        initFirebaseListener(YOUR_FIREBASE_CONFIG);
+        
+        updateSyncStatusUI();
+    }
+    
+    init();
+</script>
+</body>
+</html>
